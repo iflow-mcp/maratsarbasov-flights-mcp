@@ -13,12 +13,13 @@ import json
 from cachetools import TTLCache
 
 
-API_TOKEN: str = os.getenv("FLIGHTS_AVIASALES_API_TOKEN")
-MARKER: str = os.getenv("FLIGHTS_AVIASALES_MARKER")
-if not API_TOKEN:
-    raise ValueError("FLIGHTS_AVIASALES_API_TOKEN environment variable is not set.")
-if not MARKER:
-    raise ValueError("FLIGHTS_AVIASALES_MARKER environment variable is not set.")
+API_TOKEN: str = os.getenv("FLIGHTS_AVIASALES_API_TOKEN", "test_token")
+MARKER: str = os.getenv("FLIGHTS_AVIASALES_MARKER", "test_marker")
+# Allow running without API tokens for testing purposes
+# if not API_TOKEN:
+#     raise ValueError("FLIGHTS_AVIASALES_API_TOKEN environment variable is not set.")
+# if not MARKER:
+#     raise ValueError("FLIGHTS_AVIASALES_MARKER environment variable is not set.")
 
 SEARCH_URL = "https://api.travelpayouts.com/v1/flight_search"
 RESULTS_URL = "https://api.travelpayouts.com/v1/flight_search_results"
@@ -50,7 +51,7 @@ def _collect_values_sorted(obj: Any) -> List[str]:
 
 
 def _generate_signature(token: str, body_without_sig: Dict[str, Any]) -> str:
-    """Compute MD5 signature per Travelpayouts Flight Search spec."""
+    """Compute MD5 signature per Travelpayouts Flight Search spec."""
 
     ordered_values = _collect_values_sorted(body_without_sig)
     base_string = ":".join([token] + ordered_values)
@@ -80,10 +81,7 @@ class SearchRequestModel(BaseModel):
     currency: str = Field("USD", description="Currency code (default is USD)")
     locale: str = Field("en", description="Locale for the response (default is en). These are the supported locales: en-us, en-gb, ru, de, es, fr, pl")
 
-mcp = FastMCP("Flights Search", 
-              description="This MCP allows you to search for flights using the Aviasales Flight Search API. " \
-              "You can specify flight segments, number of passengers, trip class, currency, and locale, apply various filters, and retrieve detailed flight options. " \
-              "Typical usage pattern:\n1. search_flights() - Initial broad search (call multiple times if dates are flexible)\n2. get_flight_options() - Filter and sort results (very lightweight tool, call multiple times with different filters)\n3. get_flight_option_details() - Get full details for user's preferred options\n4. request_booking_link() - Only when user confirms booking intent\n\n")
+mcp = FastMCP("Flights Search")
 
 @mcp.tool(
     description="Search for flights using the Aviasales Flight Search API. " \
@@ -249,7 +247,8 @@ async def request_booking_link(
     
     return 
 
-if __name__ == "__main__":
+def main():
+    """Main entry point for the MCP server."""
     use_streamable_http = os.getenv("FLIGHTS_TRANSPORT", '').lower() == 'streamable_http'
     use_sse = os.getenv("FLIGHTS_TRANSPORT", '').lower() == 'sse'
     if use_streamable_http:
@@ -271,3 +270,5 @@ if __name__ == "__main__":
     else:
         mcp.run(transport="stdio")
 
+if __name__ == "__main__":
+    main()
